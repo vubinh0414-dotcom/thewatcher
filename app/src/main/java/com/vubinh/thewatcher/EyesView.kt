@@ -169,10 +169,45 @@ class EyesView(ctx: Context) : View(ctx) {
         }
     }
 
+    // Bộ đếm nhịp độc lập với onDraw: dù Android bỏ qua vài lần vẽ (overlay bị ẩn khi vào
+    // Cài đặt, tắt màn hình...) thì vòng lặp này vẫn sống và tự vẽ lại khi hiện trở lại.
+    private var sqCur = 0f
+    private val ticker = object : Runnable {
+        override fun run() {
+            val now = SystemClock.uptimeMillis()
+            val animating = update(now)
+            sqCur = squintValue(now)
+            invalidate()
+            val delay = if (animating) {
+                16L
+            } else {
+                (min(nextMove, sqNext) - now).coerceIn(16L, 250L)
+            }
+            postDelayed(this, delay)
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        removeCallbacks(ticker)
+        post(ticker)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(ticker)
+        super.onDetachedFromWindow()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) {
+            removeCallbacks(ticker)
+            post(ticker)
+        }
+    }
+
     override fun onDraw(c: Canvas) {
-        val now = SystemClock.uptimeMillis()
-        val animating = update(now)
-        val sqv = squintValue(now)
+        val sqv = sqCur
 
         val w = width.toFloat()
         val h = height.toFloat()
@@ -196,13 +231,6 @@ class EyesView(ctx: Context) : View(ctx) {
         drawEye(c, blobL, margin + ew / 2f, cy, ew, eh, sq)
         drawEye(c, blobR, w - margin - ew / 2f, cy, ew, eh, sq)
 
-        if (animating) {
-            postInvalidateOnAnimation()
-        } else {
-            val wake = min(nextMove, sqNext)
-            val delay = (wake - SystemClock.uptimeMillis()).coerceIn(16L, 1000L)
-            postInvalidateDelayed(delay)
-        }
     }
 
     private fun drawEye(

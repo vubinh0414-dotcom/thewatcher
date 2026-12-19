@@ -5,16 +5,16 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- lòng trắng nheo, vẽ tay -->
+    <!-- lòng trắng mở to, hơi vuông, vẽ tay -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M28,55 C27,47 40,40.5 54,40.5 C68,40.5 81,46.5 80,54.5 C79,63 67,67.5 54,67.5 C40,67.5 29,64 28,55 Z" />
+        android:pathData="M29,54 C28,42 38,33.5 54,33 C70,32.5 80,41 79,54 C78,67 68,75.5 53,75 C38,74.5 30,66 29,54 Z" />
 
-    <!-- con ngươi liếc xuống, bị mí nheo cắt bớt (đen trên nền đen) -->
+    <!-- con ngươi to liếc xuống, mí dưới cắt bớt (đen trên nền đen) -->
     <group>
-        <clip-path android:pathData="M28,55 C27,47 40,40.5 54,40.5 C68,40.5 81,46.5 80,54.5 C79,63 67,67.5 54,67.5 C40,67.5 29,64 28,55 Z" />
+        <clip-path android:pathData="M29,54 C28,42 38,33.5 54,33 C70,32.5 80,41 79,54 C78,67 68,75.5 53,75 C38,74.5 30,66 29,54 Z" />
         <path
             android:fillColor="#000000"
-            android:pathData="M41.5,58.5 a10.5,10.5 0 1,0 21,0 a10.5,10.5 0 1,0 -21,0 Z" />
+            android:pathData="M37,61.5 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 Z" />
     </group>
 </vector>
