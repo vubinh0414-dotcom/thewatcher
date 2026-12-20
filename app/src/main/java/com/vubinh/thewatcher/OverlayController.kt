@@ -42,6 +42,22 @@ class OverlayController(private val ctx: Context, private val type: Int) {
         }
     }
 
+    /**
+     * Android 12+ ép độ đục tối đa 0.8 cho overlay có FLAG_NOT_TOUCHABLE, làm màu đen bị xám.
+     * Chế độ "đen tuyền" bỏ cờ đó (đổi lại viên thuốc sẽ chặn chạm ở đúng vùng của nó).
+     */
+    private fun buildFlags(): Int {
+        var f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        if (!Prefs.sp(ctx).getBoolean(Prefs.KEY_SOLID, true)) {
+            f = f or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        return f
+    }
+
     fun show(): Boolean {
         if (view != null) return true
         val cfg = Prefs.load(ctx)
@@ -51,13 +67,10 @@ class OverlayController(private val ctx: Context, private val type: Int) {
             (cfg.pillW * d).toInt(),
             (cfg.pillH * d).toInt(),
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            buildFlags(),
             PixelFormat.TRANSLUCENT
         )
+        params.alpha = 1f
         params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         params.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -124,6 +137,7 @@ class OverlayController(private val ctx: Context, private val type: Int) {
         params.height = (cfg.pillH * d).toInt()
         params.x = (cfg.offX * d).toInt()
         params.y = (cfg.top * d).toInt()
+        params.flags = buildFlags()
         v.cfg = cfg
         try {
             wm.updateViewLayout(v, params)

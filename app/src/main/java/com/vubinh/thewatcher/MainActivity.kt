@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var preview: EyesView
     private lateinit var enableSwitch: Switch
     private lateinit var autoSwitch: Switch
+    private lateinit var solidSwitch: Switch
     private lateinit var permText: TextView
     private var updating = false
 
@@ -49,6 +50,7 @@ class MainActivity : Activity() {
         updating = true
         enableSwitch.isChecked = enabled
         autoSwitch.isChecked = p.getBoolean(Prefs.KEY_AUTOSTART, true)
+        solidSwitch.isChecked = p.getBoolean(Prefs.KEY_SOLID, true)
         updating = false
         permText.text = if (can) "Quyền hiển thị trên ứng dụng khác: đã cấp"
         else "Chưa có quyền \"Hiển thị trên ứng dụng khác\". Bật công tắc bên dưới để cấp."
@@ -122,6 +124,24 @@ class MainActivity : Activity() {
             }
         }
         root.addView(autoSwitch)
+
+        solidSwitch = Switch(this).apply {
+            text = "Đen tuyền (viên thuốc chặn chạm ở vùng nó)"
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(4f), 0, dp(8f))
+            setOnCheckedChangeListener { _, checked ->
+                if (updating) return@setOnCheckedChangeListener
+                Prefs.sp(this@MainActivity).edit()
+                    .putBoolean(Prefs.KEY_SOLID, checked).apply()
+            }
+        }
+        root.addView(solidSwitch)
+        root.addView(
+            label(
+                "Tắt công tắc này thì chạm xuyên qua được, nhưng Android 12+ ép viên thuốc " +
+                        "chỉ đục 80% nên màu đen bị xám trên nền sáng.", 12f
+            ).apply { setPadding(0, 0, 0, dp(8f)) }
+        )
 
         // khung xem trước đúng kích thước thật
         val holder = FrameLayout(this).apply {
