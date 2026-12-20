@@ -26,12 +26,12 @@ object Themes {
     val list: List<ThemeSpec> = listOf(
         ThemeSpec("Không", emptyList(), 0.0f, 0.0f, 0.0f, 0.0f),
         ThemeSpec("Tết", listOf(
-            Deco(R.drawable.deco_mai, 0, -0.15f, -0.05f, 2.2f, 0.97f, 0.2f, 0f, true),
-            Deco(R.drawable.deco_dao, 1, 0.15f, -0.05f, 2.2f, 0.03f, 0.2f, 0f, true)
-        ), 1.86f, 0.0f, 1.86f, 0.41f),
+            Deco(R.drawable.deco_mai, 0, -0.62f, 0.1f, 2.3f, 0.867f, 0.667f, 0f, true),
+            Deco(R.drawable.deco_dao, 1, 0.62f, 0.16f, 2.0f, 0.133f, 0.733f, -3f, true)
+        ), 2.19f, 0.25f, 1.95f, 0.0f),
         ThemeSpec("Noel", listOf(
-            Deco(R.drawable.deco_santa, 2, 0.15f, -0.14f, 1.35f, 0.46f, 0.9f, 40f, false)
-        ), 0.0f, 0.86f, 0.86f, 0.0f),
+            Deco(R.drawable.deco_santa, 2, 0.1f, -0.08f, 1.7f, 0.363f, 0.735f, 16f, false)
+        ), 0.0f, 0.78f, 0.94f, 0.14f),
         ThemeSpec("Trung thu", listOf(
             Deco(R.drawable.deco_star, 1, 0.75f, -0.3f, 1.7f, 0.5f, 0.5f, 35f, true)
         ), 0.0f, 1.06f, 1.51f, 0.46f),
