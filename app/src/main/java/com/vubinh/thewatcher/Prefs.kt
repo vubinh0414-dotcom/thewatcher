@@ -33,6 +33,7 @@ object Prefs {
     const val KEY_ENABLED = "enabled"
     const val KEY_AUTOSTART = "autostart"
     const val KEY_SOLID = "solid"
+    const val KEY_NIGHT = "night"
 
     val specs = listOf(
         Spec("pillW", "Bề ngang viên thuốc", 40f, 320f, 1f, 120f, "dp"),

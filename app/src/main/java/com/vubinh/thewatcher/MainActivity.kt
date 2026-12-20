@@ -25,13 +25,21 @@ class MainActivity : Activity() {
     private lateinit var enableSwitch: Switch
     private lateinit var autoSwitch: Switch
     private lateinit var solidSwitch: Switch
+    private lateinit var nightSwitch: Switch
     private lateinit var permText: TextView
     private var updating = false
 
+    private val barColor = Color.parseColor("#C9CCD3")
+
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density).roundToInt()
 
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // status bar xám để viên thuốc đen nổi lên, không dính vào nền
+        window.statusBarColor = barColor
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         setContentView(buildUi())
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -51,6 +59,7 @@ class MainActivity : Activity() {
         enableSwitch.isChecked = enabled
         autoSwitch.isChecked = p.getBoolean(Prefs.KEY_AUTOSTART, true)
         solidSwitch.isChecked = p.getBoolean(Prefs.KEY_SOLID, true)
+        nightSwitch.isChecked = p.getBoolean(Prefs.KEY_NIGHT, true)
         updating = false
         permText.text = if (can) "Quyền hiển thị trên ứng dụng khác: đã cấp"
         else "Chưa có quyền \"Hiển thị trên ứng dụng khác\". Bật công tắc bên dưới để cấp."
@@ -63,14 +72,21 @@ class MainActivity : Activity() {
         setTextColor(Color.WHITE)
     }
 
+    private fun prefSwitch(text: String, key: String): Switch = Switch(this).apply {
+        this.text = text
+        setTextColor(Color.WHITE)
+        setPadding(0, dp(4f), 0, dp(8f))
+        setOnCheckedChangeListener { _, checked ->
+            if (updating) return@setOnCheckedChangeListener
+            Prefs.sp(this@MainActivity).edit().putBoolean(key, checked).apply()
+        }
+    }
+
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16f), dp(8f), dp(16f), dp(32f))
         }
-
-        // chừa chỗ cho viên thuốc thật ở mép trên màn hình
-        root.addView(View(this), LinearLayout.LayoutParams(1, dp(72f)))
 
         root.addView(label("The Watcher", 26f))
         root.addView(
@@ -113,37 +129,16 @@ class MainActivity : Activity() {
         }
         root.addView(enableSwitch)
 
-        autoSwitch = Switch(this).apply {
-            text = "Tự chạy khi mở máy"
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(4f), 0, dp(8f))
-            setOnCheckedChangeListener { _, checked ->
-                if (updating) return@setOnCheckedChangeListener
-                Prefs.sp(this@MainActivity).edit()
-                    .putBoolean(Prefs.KEY_AUTOSTART, checked).apply()
-            }
-        }
+        autoSwitch = prefSwitch("Tự chạy khi mở máy", Prefs.KEY_AUTOSTART)
         root.addView(autoSwitch)
 
-        solidSwitch = Switch(this).apply {
-            text = "Đen tuyền (viên thuốc chặn chạm ở vùng nó)"
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(4f), 0, dp(8f))
-            setOnCheckedChangeListener { _, checked ->
-                if (updating) return@setOnCheckedChangeListener
-                Prefs.sp(this@MainActivity).edit()
-                    .putBoolean(Prefs.KEY_SOLID, checked).apply()
-            }
-        }
+        solidSwitch = prefSwitch("Tương tác", Prefs.KEY_SOLID)
         root.addView(solidSwitch)
-        root.addView(
-            label(
-                "Tắt công tắc này thì chạm xuyên qua được, nhưng Android 12+ ép viên thuốc " +
-                        "chỉ đục 80% nên màu đen bị xám trên nền sáng.", 12f
-            ).apply { setPadding(0, 0, 0, dp(8f)) }
-        )
 
-        // khung xem trước đúng kích thước thật
+        nightSwitch = prefSwitch("Buồn ngủ từ 21h đến 7h", Prefs.KEY_NIGHT)
+        root.addView(nightSwitch)
+
+        // khung xem trước đúng kích thước thật (chạm vào để thử biểu cảm)
         val holder = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#3A3F4B"))
         }
@@ -152,7 +147,8 @@ class MainActivity : Activity() {
         root.addView(
             holder,
             LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(90f)
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(8f); bottomMargin = dp(8f) }
         )
 
@@ -168,15 +164,27 @@ class MainActivity : Activity() {
             }
         })
 
-        return ScrollView(this).apply {
+        val scroll = ScrollView(this).apply { addView(root) }
+
+        // dải xám cố định ở trên cùng, chừa chỗ cho viên thuốc thật (kể cả khi nó thòi miệng xuống)
+        val strip = View(this).apply { setBackgroundColor(barColor) }
+
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#121212"))
-            addView(root)
+            addView(strip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(72f)))
+            addView(scroll, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
     }
 
     private fun previewParams(): FrameLayout.LayoutParams {
         val c = Prefs.load(this)
-        return FrameLayout.LayoutParams(dp(c.pillW), dp(c.pillH), Gravity.CENTER)
+        val h = (dp(c.pillH) * 2.45f + dp(6f)).toInt()
+        return FrameLayout.LayoutParams(
+            dp(c.pillW), h, Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply { topMargin = dp(8f); bottomMargin = dp(8f) }
     }
 
     private fun fmt(s: Spec, v: Float): String {

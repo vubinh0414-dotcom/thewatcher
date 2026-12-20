@@ -24,6 +24,13 @@ class OverlayController(private val ctx: Context, private val type: Int) {
     private var view: EyesView? = null
     private var lp: WindowManager.LayoutParams? = null
     private var listening = false
+    private var expanded = false
+
+    private fun heightPx(cfg: EyeConfig): Int {
+        val ph = cfg.pillH * ctx.resources.displayMetrics.density
+        // khi đổi biểu cảm, cửa sổ cao thêm để chứa nửa vòng tròn + miệng
+        return if (expanded) (ph * 2.45f + 6f).toInt() else ph.toInt()
+    }
 
     private val prefListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> applyConfig() }
@@ -65,7 +72,7 @@ class OverlayController(private val ctx: Context, private val type: Int) {
 
         val params = WindowManager.LayoutParams(
             (cfg.pillW * d).toInt(),
-            (cfg.pillH * d).toInt(),
+            heightPx(cfg),
             type,
             buildFlags(),
             PixelFormat.TRANSLUCENT
@@ -83,6 +90,10 @@ class OverlayController(private val ctx: Context, private val type: Int) {
 
         val v = EyesView(ctx)
         v.cfg = cfg
+        v.onExpand = { e ->
+            expanded = e
+            applyConfig()
+        }
         try {
             wm.addView(v, params)
         } catch (e: Exception) {
@@ -134,7 +145,7 @@ class OverlayController(private val ctx: Context, private val type: Int) {
         val cfg = Prefs.load(ctx)
         val d = ctx.resources.displayMetrics.density
         params.width = (cfg.pillW * d).toInt()
-        params.height = (cfg.pillH * d).toInt()
+        params.height = heightPx(cfg)
         params.x = (cfg.offX * d).toInt()
         params.y = (cfg.top * d).toInt()
         params.flags = buildFlags()
