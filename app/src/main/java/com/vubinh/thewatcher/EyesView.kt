@@ -7,8 +7,8 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.View
 import java.util.Calendar
 import java.util.Random
@@ -24,8 +24,8 @@ import kotlin.math.sqrt
 
 /**
  * Viên thuốc đen + 2 con mắt vẽ tay. Con ngươi đảo ngẫu nhiên, thỉnh thoảng nheo.
- * Chạm vào: đổi ngẫu nhiên sang biểu cảm "lươn lẹo" hoặc "khó chịu" (kèm miệng).
  * Từ 21h đến 7h: mắt buồn ngủ, chuyển động chậm một nửa.
+ * Theme (Tết, Noel, Trung thu, Halloween) vẽ thêm đồ trang trí quanh viên thuốc.
  */
 class EyesView(ctx: Context) : View(ctx) {
 
@@ -35,29 +35,20 @@ class EyesView(ctx: Context) : View(ctx) {
             invalidate()
         }
 
-    /** Gọi khi cần cửa sổ cao thêm (để vẽ nửa vòng tròn + miệng bên dưới) hoặc thu lại. */
-    var onExpand: ((Boolean) -> Unit)? = null
-
     private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
     private val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val pupilPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
     private val lidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
-    private val mouthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
 
     private val blobL = makeBlob(11)
     private val blobR = makeBlob(27)
     private val tmp = Path()
     private val lid = Path()
-    private val mouth = Path()
     private val pillClip = Path()
     private val oval = RectF()
     private val m = Matrix()
     private val rnd = Random()
+    private val decoCache = HashMap<Int, Drawable?>()
 
     // --- trạng thái đảo mắt ---
     private var gx = 0f
@@ -76,28 +67,20 @@ class EyesView(ctx: Context) : View(ctx) {
     private var sqHold = 500L
     private var sqDown = 220L
     private var sqNext = 0L
+    private var sqCur = 0f
     private var inited = false
 
-    // --- biểu cảm ---
+    // --- biểu cảm (bình thường / buồn ngủ) ---
     // mỗi dòng: mí trên đóng, độ nghiêng mí, mí dưới nâng, lệch nhìn x, lệch nhìn y,
     // trọng số lệch nhìn, hệ số cỡ con ngươi
     private val tbl = arrayOf(
-        floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 1f),                    // 0 bình thường
-        floatArrayOf(0.36f, 0f, 0.16f, 0.10f, 0f, 1f, 1.05f),        // 1 lươn lẹo
-        floatArrayOf(0.40f, 0.14f, 0f, 0.35f, -0.60f, 1f, 1.0f),    // 2 khó chịu
-        floatArrayOf(0.46f, -0.10f, 0.04f, -0.20f, 0.10f, 0.5f, 1.0f) // 3 buồn ngủ
+        floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 1f),                         // 0 bình thường
+        floatArrayOf(0.46f, -0.10f, 0.04f, -0.20f, 0.10f, 0.5f, 1.0f)     // 1 buồn ngủ
     )
     private val cur = FloatArray(7).also { it[6] = 1f }
-    private var mouthCur = 0f
-    private var mouthType = 1
-    private var tapExpr = 0
-    private var tapUntil = 0L
     private var night = false
     private var lastNightCheck = -100000L
     private var lastTick = 0L
-    private var expanded = false
-
-    private var sqCur = 0f
 
     private fun smooth(t: Float): Float {
         val c = t.coerceIn(0f, 1f)
@@ -211,7 +194,7 @@ class EyesView(ctx: Context) : View(ctx) {
         if (sqStart < 0 && now >= sqNext) {
             val sp = spd()
             sqStart = now
-            if (night && tapExpr == 0) {
+            if (night) {
                 sqUp = (rr(450f, 650f) / sp).toLong().coerceAtLeast(40L)
                 sqHold = (rr(500f, 1300f) / sp).toLong()
                 sqDown = (rr(600f, 900f) / sp).toLong().coerceAtLeast(40L)
@@ -225,26 +208,15 @@ class EyesView(ctx: Context) : View(ctx) {
         // biểu cảm: chuyển mượt về đích
         val dt = if (lastTick == 0L) 16L else (now - lastTick).coerceIn(1L, 100L)
         lastTick = now
-        if (tapExpr != 0 && now >= tapUntil) tapExpr = 0
-        val ti = if (tapExpr != 0) tapExpr else if (night) 3 else 0
-        val tg = tbl[ti]
+        val tg = tbl[if (night) 1 else 0]
         val k = 1f - exp(-dt / 140f)
         var settling = false
         for (i in 0 until 7) {
             cur[i] += (tg[i] - cur[i]) * k
             if (abs(tg[i] - cur[i]) > 0.003f) settling = true
         }
-        val mt = if (tapExpr != 0) 1f else 0f
-        mouthCur += (mt - mouthCur) * k
-        if (abs(mt - mouthCur) > 0.003f) settling = true else mouthCur = mt
 
-        val want = tapExpr != 0 || mouthCur > 0.01f
-        if (want != expanded) {
-            expanded = want
-            onExpand?.invoke(want)
-        }
-
-        return p < 1f || sqStart >= 0 || settling || mouthCur > 0f
+        return p < 1f || sqStart >= 0 || settling
     }
 
     private fun squintValue(now: Long): Float {
@@ -260,20 +232,6 @@ class EyesView(ctx: Context) : View(ctx) {
                 0f
             }
         }
-    }
-
-    private fun triggerTap() {
-        val now = SystemClock.uptimeMillis()
-        tapExpr = if (rnd.nextBoolean()) 1 else 2
-        mouthType = tapExpr
-        tapUntil = now + rr(3500f, 5500f).toLong()
-        removeCallbacks(ticker)
-        post(ticker)
-    }
-
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) triggerTap()
-        return true
     }
 
     // Bộ đếm nhịp độc lập với onDraw: dù Android bỏ qua vài lần vẽ (overlay bị ẩn khi vào
@@ -313,17 +271,14 @@ class EyesView(ctx: Context) : View(ctx) {
     }
 
     override fun onDraw(c: Canvas) {
-        val w = width.toFloat()
-        if (w <= 0f) return
         val d = resources.displayMetrics.density
         val ph = cfg.pillH * d
+        val w = cfg.pillW * d
+        if (w <= 0f || ph <= 0f) return
+        val spec = Themes.get(cfg.theme)
 
-        c.drawRoundRect(0f, 0f, w, ph, ph / 2f, ph / 2f, pillPaint)
-        if (mouthCur > 0.01f) drawMouth(c, w, ph)
-
-        val sleepy = night && tapExpr == 0
-        val blink = if (sleepy) sqCur else 0f
-        val whiteSq = if (night || tapExpr != 0) 0f else sqCur
+        val blink = if (night) sqCur else 0f
+        val whiteSq = if (night) 0f else sqCur
 
         val margin = cfg.margin * d
         var eh = ph * cfg.eyeScale / 100f
@@ -336,6 +291,15 @@ class EyesView(ctx: Context) : View(ctx) {
         }
         val cy = ph / 2f
         val sq = 1f - cfg.squint / 100f * whiteSq
+        val cxL = margin + ew / 2f
+        val cxR = w - margin - ew / 2f
+
+        c.save()
+        // chừa chỗ cho đồ trang trí quanh viên thuốc
+        c.translate(spec.padL * ph, spec.padT * ph)
+
+        drawDecos(c, spec, true, w, ph, cxR)
+        c.drawRoundRect(0f, 0f, w, ph, ph / 2f, ph / 2f, pillPaint)
 
         // cắt theo hình viên thuốc để mí đen không lòi góc ra ngoài
         pillClip.reset()
@@ -343,9 +307,41 @@ class EyesView(ctx: Context) : View(ctx) {
         pillClip.addRoundRect(oval, ph / 2f, ph / 2f, Path.Direction.CW)
         c.save()
         c.clipPath(pillClip)
-        drawEye(c, blobL, margin + ew / 2f, cy, ew, eh, sq, 1f, blink)
-        drawEye(c, blobR, w - margin - ew / 2f, cy, ew, eh, sq, -1f, blink)
+        drawEye(c, blobL, cxL, cy, ew, eh, sq, 1f, blink)
+        drawEye(c, blobR, cxR, cy, ew, eh, sq, -1f, blink)
         c.restore()
+
+        drawDecos(c, spec, false, w, ph, cxR)
+        c.restore()
+    }
+
+    private fun drawDecos(
+        c: Canvas, spec: ThemeSpec, behind: Boolean,
+        w: Float, ph: Float, eyeCx: Float
+    ) {
+        for (dc in spec.decos) {
+            if (dc.behind != behind) continue
+            val dr = decoCache.getOrPut(dc.res) { context.getDrawable(dc.res) } ?: continue
+            val iw = dr.intrinsicWidth.toFloat()
+            val ih = dr.intrinsicHeight.toFloat()
+            if (iw <= 0f || ih <= 0f) continue
+            val wp = dc.widthPh * ph
+            val hp = wp * ih / iw
+            val ax = when (dc.anchor) {
+                0 -> ph / 2f
+                1 -> w - ph / 2f
+                else -> eyeCx
+            }
+            val tx = ax + dc.dx * ph
+            val ty = ph / 2f + dc.dy * ph
+            c.save()
+            c.translate(tx, ty)
+            c.rotate(dc.rot)
+            c.translate(-dc.fx * wp, -dc.fy * hp)
+            dr.setBounds(0, 0, wp.toInt(), hp.toInt())
+            dr.draw(c)
+            c.restore()
+        }
     }
 
     private fun drawEye(
@@ -400,40 +396,5 @@ class EyesView(ctx: Context) : View(ctx) {
             }
             c.restore()
         }
-    }
-
-    /** Nửa vòng tròn đen thòi xuống dưới viên thuốc + cái miệng. */
-    private fun drawMouth(c: Canvas, w: Float, ph: Float) {
-        val a = mouthCur.coerceIn(0f, 1f)
-        val cx = w / 2f
-        val wm = w * 0.62f
-        val dep = ph * 1.3f * a
-
-        oval.set(cx - wm / 2f, ph - dep, cx + wm / 2f, ph + dep)
-        c.save()
-        c.clipRect(0f, ph - 2f, w, ph + dep + 2f)
-        c.drawOval(oval, pillPaint)
-        c.restore()
-
-        mouthPaint.strokeWidth = max(1.5f, ph * 0.07f)
-        mouthPaint.alpha = (255f * ((a - 0.4f) / 0.6f).coerceIn(0f, 1f)).toInt()
-        mouth.reset()
-        if (mouthType == 1) {
-            // cười nham hiểm kiểu Doraemon, có cái đuôi cong ở một đầu
-            val xl = cx - wm * 0.34f
-            val xr = cx + wm * 0.34f
-            val y1 = ph + dep * 0.30f
-            val yb = ph + dep * 0.62f
-            mouth.moveTo(xl, y1)
-            mouth.cubicTo(cx - wm * 0.18f, yb + dep * 0.12f, cx + wm * 0.18f, yb + dep * 0.12f, xr, y1)
-            mouth.quadTo(xr + wm * 0.05f, y1 - dep * 0.04f, xr + wm * 0.035f, y1 - dep * 0.17f)
-        } else {
-            // miệng khó chịu: nhỏ, lượn nhẹ
-            val y0 = ph + dep * 0.50f
-            mouth.moveTo(cx - wm * 0.12f, y0)
-            mouth.quadTo(cx - wm * 0.06f, y0 - dep * 0.12f, cx, y0)
-            mouth.quadTo(cx + wm * 0.06f, y0 + dep * 0.12f, cx + wm * 0.12f, y0)
-        }
-        c.drawPath(mouth, mouthPaint)
     }
 }

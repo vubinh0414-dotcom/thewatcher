@@ -10,11 +10,14 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import kotlin.math.roundToInt
@@ -24,7 +27,6 @@ class MainActivity : Activity() {
     private lateinit var preview: EyesView
     private lateinit var enableSwitch: Switch
     private lateinit var autoSwitch: Switch
-    private lateinit var solidSwitch: Switch
     private lateinit var nightSwitch: Switch
     private lateinit var permText: TextView
     private var updating = false
@@ -58,7 +60,6 @@ class MainActivity : Activity() {
         updating = true
         enableSwitch.isChecked = enabled
         autoSwitch.isChecked = p.getBoolean(Prefs.KEY_AUTOSTART, true)
-        solidSwitch.isChecked = p.getBoolean(Prefs.KEY_SOLID, true)
         nightSwitch.isChecked = p.getBoolean(Prefs.KEY_NIGHT, true)
         updating = false
         permText.text = if (can) "Quyền hiển thị trên ứng dụng khác: đã cấp"
@@ -132,11 +133,31 @@ class MainActivity : Activity() {
         autoSwitch = prefSwitch("Tự chạy khi mở máy", Prefs.KEY_AUTOSTART)
         root.addView(autoSwitch)
 
-        solidSwitch = prefSwitch("Tương tác", Prefs.KEY_SOLID)
-        root.addView(solidSwitch)
-
         nightSwitch = prefSwitch("Buồn ngủ từ 21h đến 7h", Prefs.KEY_NIGHT)
         root.addView(nightSwitch)
+
+        root.addView(label("Theme", 14f).apply { setPadding(0, dp(4f), 0, 0) })
+        val names = Themes.list.map { it.name }
+        root.addView(Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity, android.R.layout.simple_spinner_item, names
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            setSelection(Prefs.sp(this@MainActivity).getInt(Prefs.KEY_THEME, 0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?, v: View?, position: Int, id: Long
+                ) {
+                    val p = Prefs.sp(this@MainActivity)
+                    if (p.getInt(Prefs.KEY_THEME, 0) != position) {
+                        p.edit().putInt(Prefs.KEY_THEME, position).apply()
+                        preview.cfg = Prefs.load(this@MainActivity)
+                        preview.layoutParams = previewParams()
+                    }
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        })
 
         // khung xem trước đúng kích thước thật (chạm vào để thử biểu cảm)
         val holder = FrameLayout(this).apply {
@@ -181,10 +202,17 @@ class MainActivity : Activity() {
 
     private fun previewParams(): FrameLayout.LayoutParams {
         val c = Prefs.load(this)
-        val h = (dp(c.pillH) * 2.45f + dp(6f)).toInt()
-        return FrameLayout.LayoutParams(
-            dp(c.pillW), h, Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ).apply { topMargin = dp(8f); bottomMargin = dp(8f) }
+        val spec = Themes.get(c.theme)
+        val ph = dp(c.pillH).toFloat()
+        val w = (dp(c.pillW) + (spec.padL + spec.padR) * ph).toInt()
+        val h = (ph * (1f + spec.padT + spec.padB)).toInt()
+        val lp = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        lp.topMargin = dp(8f)
+        lp.bottomMargin = dp(8f)
+        // bù lệch để viên thuốc nằm giữa khung
+        val shift = ((spec.padR - spec.padL) * ph).toInt()
+        if (shift >= 0) lp.leftMargin = shift else lp.rightMargin = -shift
+        return lp
     }
 
     private fun fmt(s: Spec, v: Float): String {

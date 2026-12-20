@@ -25,14 +25,15 @@ data class EyeConfig(
     val range: Float,      // % biên độ liếc
     val speed: Float,      // %
     val squint: Float,     // % mức nheo tối đa
-    val squintFreq: Float  // % tần suất nheo
+    val squintFreq: Float, // % tần suất nheo
+    val theme: Int         // 0 không, 1 Tết, 2 Noel, 3 Trung thu, 4 Halloween
 )
 
 object Prefs {
     const val NAME = "watcher"
     const val KEY_ENABLED = "enabled"
     const val KEY_AUTOSTART = "autostart"
-    const val KEY_SOLID = "solid"
+    const val KEY_THEME = "theme"
     const val KEY_NIGHT = "night"
 
     val specs = listOf(
@@ -59,7 +60,8 @@ object Prefs {
         return EyeConfig(
             g("pillW"), g("pillH"), g("top"), g("offX"),
             g("eyeScale"), g("eyeAspect"), g("margin"),
-            g("pupil"), g("range"), g("speed"), g("squint"), g("squintFreq")
+            g("pupil"), g("range"), g("speed"), g("squint"), g("squintFreq"),
+            p.getInt(KEY_THEME, 0)
         )
     }
 }

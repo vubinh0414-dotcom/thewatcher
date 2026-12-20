@@ -14,9 +14,10 @@ import android.view.View
 import android.view.WindowManager
 
 /**
- * Quản lý cửa sổ overlay chứa EyesView. Dùng chung cho 2 chế độ:
- *  - TYPE_APPLICATION_OVERLAY (quyền "Hiển thị trên ứng dụng khác")
- *  - TYPE_ACCESSIBILITY_OVERLAY (dịch vụ Trợ năng, không bị ẩn khi vào Cài đặt)
+ * Quản lý cửa sổ overlay chứa EyesView (TYPE_APPLICATION_OVERLAY).
+ *
+ * Cửa sổ không dùng FLAG_NOT_TOUCHABLE: Android 12+ ép độ đục tối đa 0.8 cho overlay có cờ đó,
+ * làm màu đen bị xám. Đổi lại cửa sổ chặn chạm ở đúng vùng của nó.
  */
 class OverlayController(private val ctx: Context, private val type: Int) {
 
@@ -24,13 +25,6 @@ class OverlayController(private val ctx: Context, private val type: Int) {
     private var view: EyesView? = null
     private var lp: WindowManager.LayoutParams? = null
     private var listening = false
-    private var expanded = false
-
-    private fun heightPx(cfg: EyeConfig): Int {
-        val ph = cfg.pillH * ctx.resources.displayMetrics.density
-        // khi đổi biểu cảm, cửa sổ cao thêm để chứa nửa vòng tròn + miệng
-        return if (expanded) (ph * 2.45f + 6f).toInt() else ph.toInt()
-    }
 
     private val prefListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> applyConfig() }
@@ -49,32 +43,33 @@ class OverlayController(private val ctx: Context, private val type: Int) {
         }
     }
 
-    /**
-     * Android 12+ ép độ đục tối đa 0.8 cho overlay có FLAG_NOT_TOUCHABLE, làm màu đen bị xám.
-     * Chế độ "đen tuyền" bỏ cờ đó (đổi lại viên thuốc sẽ chặn chạm ở đúng vùng của nó).
-     */
-    private fun buildFlags(): Int {
-        var f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+    private fun flags(): Int =
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-        if (!Prefs.sp(ctx).getBoolean(Prefs.KEY_SOLID, true)) {
-            f = f or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        }
-        return f
+
+    /** Cỡ + vị trí cửa sổ: viên thuốc cộng thêm chỗ cho đồ trang trí của theme. */
+    private fun applyGeometry(p: WindowManager.LayoutParams, cfg: EyeConfig) {
+        val d = ctx.resources.displayMetrics.density
+        val ph = cfg.pillH * d
+        val spec = Themes.get(cfg.theme)
+        p.width = (cfg.pillW * d + (spec.padL + spec.padR) * ph).toInt()
+        p.height = (ph * (1f + spec.padT + spec.padB)).toInt()
+        // cửa sổ căn giữa ngang; bù lệch để viên thuốc vẫn nằm đúng tâm
+        p.x = (cfg.offX * d + (spec.padR - spec.padL) / 2f * ph).toInt()
+        p.y = (cfg.top * d - spec.padT * ph).toInt()
     }
 
     fun show(): Boolean {
         if (view != null) return true
         val cfg = Prefs.load(ctx)
-        val d = ctx.resources.displayMetrics.density
 
         val params = WindowManager.LayoutParams(
-            (cfg.pillW * d).toInt(),
-            heightPx(cfg),
+            1, 1,
             type,
-            buildFlags(),
+            flags(),
             PixelFormat.TRANSLUCENT
         )
         params.alpha = 1f
@@ -84,16 +79,11 @@ class OverlayController(private val ctx: Context, private val type: Int) {
         } else {
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        params.x = (cfg.offX * d).toInt()
-        params.y = (cfg.top * d).toInt()
+        applyGeometry(params, cfg)
         lp = params
 
         val v = EyesView(ctx)
         v.cfg = cfg
-        v.onExpand = { e ->
-            expanded = e
-            applyConfig()
-        }
         try {
             wm.addView(v, params)
         } catch (e: Exception) {
@@ -143,12 +133,7 @@ class OverlayController(private val ctx: Context, private val type: Int) {
         val v = view ?: return
         val params = lp ?: return
         val cfg = Prefs.load(ctx)
-        val d = ctx.resources.displayMetrics.density
-        params.width = (cfg.pillW * d).toInt()
-        params.height = heightPx(cfg)
-        params.x = (cfg.offX * d).toInt()
-        params.y = (cfg.top * d).toInt()
-        params.flags = buildFlags()
+        applyGeometry(params, cfg)
         v.cfg = cfg
         try {
             wm.updateViewLayout(v, params)
