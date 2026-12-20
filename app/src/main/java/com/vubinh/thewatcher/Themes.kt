@@ -25,10 +25,12 @@ data class ThemeSpec(
 object Themes {
     val list: List<ThemeSpec> = listOf(
         ThemeSpec("Không", emptyList(), 0.0f, 0.0f, 0.0f, 0.0f),
-        ThemeSpec("Tết", listOf(
-            Deco(R.drawable.deco_mai, 0, -0.62f, 0.1f, 2.3f, 0.867f, 0.667f, 0f, true),
+        ThemeSpec("Tết 1", listOf(
+            Deco(R.drawable.deco_mai, 0, -0.62f, 0.1f, 2.3f, 0.867f, 0.667f, 0f, true)
+        ), 2.19f, 0.25f, 0.0f, 0.0f),
+        ThemeSpec("Tết 2", listOf(
             Deco(R.drawable.deco_dao, 1, 0.62f, 0.16f, 2.0f, 0.133f, 0.733f, -3f, true)
-        ), 2.19f, 0.25f, 1.95f, 0.0f),
+        ), 0.0f, 0.24f, 1.95f, 0.0f),
         ThemeSpec("Noel", listOf(
             Deco(R.drawable.deco_santa, 2, 0.1f, -0.08f, 1.7f, 0.363f, 0.735f, 16f, false)
         ), 0.0f, 0.78f, 0.94f, 0.14f),
